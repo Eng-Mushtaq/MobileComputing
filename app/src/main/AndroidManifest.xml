@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.MyApplication">
+
+        <!-- Login Screen (Main Launcher) -->
+        <activity
+            android:name=".LoginActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Register Screen -->
+        <activity
+            android:name=".RegisterActivity"
+            android:exported="false"
+            android:label="@string/title_register" />
+
+        <!-- Home Dashboard Screen -->
+        <activity
+            android:name=".HomeActivity"
+            android:exported="false"
+            android:label="@string/title_home" />
+
+        <!-- Storage Locations Screen -->
+        <activity
+            android:name=".LocationsActivity"
+            android:exported="false"
+            android:label="@string/title_locations" />
+
+        <!-- Item Management Screen -->
+        <activity
+            android:name=".ItemsActivity"
+            android:exported="false"
+            android:label="@string/title_items" />
+
+        <!-- Environmental Monitoring Screen -->
+        <activity
+            android:name=".MonitoringActivity"
+            android:exported="false"
+            android:label="@string/title_monitoring" />
+
+        <!-- Alerts and Notifications Screen -->
+        <activity
+            android:name=".AlertsActivity"
+            android:exported="false"
+            android:label="@string/title_alerts" />
+
+    </application>
+
+</manifest>
