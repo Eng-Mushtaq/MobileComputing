@@ -1,6 +1,7 @@
 package com.example.myapplication;
 
 import android.content.Context;
+import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -52,8 +53,21 @@ public class AlertAdapter extends BaseAdapter {
 
         // Set data
         tvAlertMessage.setText(alert.getMessage());
-        tvAlertType.setText(alert.getType());
+        tvAlertType.setText(alert.getType() != null ? alert.getType() : "Warning");
         tvAlertDetails.setText("Loc: " + alert.getLocation() + " | Time: " + alert.getTimestamp());
+
+        // Style type badge dynamically based on alert type
+        String type = alert.getType();
+        if ("Humidity".equalsIgnoreCase(type)) {
+            tvAlertType.setBackgroundResource(R.drawable.badge_warning);
+            tvAlertType.setTextColor(Color.parseColor("#E65100"));
+        } else if ("Expiration".equalsIgnoreCase(type)) {
+            tvAlertType.setBackgroundResource(R.drawable.badge_danger);
+            tvAlertType.setTextColor(Color.parseColor("#B71C1C"));
+        } else {
+            tvAlertType.setBackgroundResource(R.drawable.badge_danger);
+            tvAlertType.setTextColor(Color.parseColor("#C62828"));
+        }
 
         return convertView;
     }

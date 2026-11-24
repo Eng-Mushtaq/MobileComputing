@@ -1,40 +1,85 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="16dp"
+    android:fitsSystemWindows="true"
     android:background="@color/bg_light">
 
-    <!-- Clear All Button -->
-    <Button
-        android:id="@+id/btnClearAlerts"
+    <!-- Top Header Bar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:background="@color/primary_blue"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:elevation="4dp">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/title_alerts"
+            android:textColor="@color/white"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+    </LinearLayout>
+
+    <!-- Main Content Area -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <!-- Clear All Button -->
+        <Button
+            android:id="@+id/btnClearAlerts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/btn_clear_alerts"
+            android:backgroundTint="@color/danger_red"
+            android:textColor="@color/white"
+            android:padding="12dp"
+            android:layout_marginBottom="16dp" />
+
+        <!-- No Alerts Placeholder View -->
+        <TextView
+            android:id="@+id/tvNoAlerts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/msg_no_alerts"
+            android:textSize="18sp"
+            android:textColor="@color/gray_text"
+            android:gravity="center"
+            android:padding="32dp"
+            android:visibility="gone" />
+
+        <!-- ListView for Alerts -->
+        <ListView
+            android:id="@+id/lvAlerts"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:divider="@null"
+            android:dividerHeight="0dp" />
+
+    </LinearLayout>
+
+    <!-- Bottom Navigation Bar -->
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottomNavigation"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/btn_clear_alerts"
-        android:backgroundTint="@color/danger_red"
-        android:textColor="@color/white"
-        android:padding="12dp"
-        android:layout_marginBottom="16dp" />
-
-    <!-- No Alerts Placeholder View -->
-    <TextView
-        android:id="@+id/tvNoAlerts"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="@string/msg_no_alerts"
-        android:textSize="18sp"
-        android:textColor="@color/gray_text"
-        android:gravity="center"
-        android:padding="32dp"
-        android:visibility="gone" />
-
-    <!-- ListView for Alerts -->
-    <ListView
-        android:id="@+id/lvAlerts"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:divider="@null"
-        android:dividerHeight="0dp" />
+        android:background="@color/card_bg"
+        app:elevation="8dp"
+        app:menu="@menu/bottom_nav_menu"
+        app:itemIconTint="@color/bottom_nav_color"
+        app:itemTextColor="@color/bottom_nav_color"
+        app:labelVisibilityMode="labeled" />
 
 </LinearLayout>

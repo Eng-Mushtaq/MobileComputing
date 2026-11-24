@@ -1,22 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Main Colors (Blue/Green Theme) -->
+    <!-- Primary Theme Colors -->
     <color name="primary_blue">#1E88E5</color>
     <color name="primary_dark">#1565C0</color>
-    <color name="accent_green">#4CAF50</color>
-    <color name="accent_green_dark">#388E3C</color>
+    <color name="accent_green">#10B981</color>
+    <color name="accent_green_dark">#059669</color>
 
     <!-- Backgrounds & Surfaces -->
-    <color name="bg_light">#F5F7FA</color>
+    <color name="bg_light">#F4F6F9</color>
     <color name="card_bg">#FFFFFF</color>
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
-    <color name="gray_light">#E0E0E0</color>
-    <color name="gray_text">#757575</color>
+    <color name="gray_light">#E5E7EB</color>
+    <color name="gray_text">#6B7280</color>
 
-    <!-- Alert & Status Colors -->
-    <color name="danger_red">#D32F2F</color>
-    <color name="warning_orange">#F57C00</color>
-    <color name="status_green">#2E7D32</color>
-    <color name="text_dark">#212121</color>
+    <!-- Navigation & Status Colors -->
+    <color name="danger_red">#EF4444</color>
+    <color name="warning_orange">#F59E0B</color>
+    <color name="status_green">#10B981</color>
+    <color name="text_dark">#1F2937</color>
+    <color name="nav_inactive">#9CA3AF</color>
 </resources>

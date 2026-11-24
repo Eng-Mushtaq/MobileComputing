@@ -9,7 +9,7 @@ import android.widget.TextView;
 
 import java.util.ArrayList;
 
-// Custom BaseAdapter to display Location objects in a ListView
+// Custom BaseAdapter to display Location objects in a ListView with real-time item counts
 public class LocationAdapter extends BaseAdapter {
 
     private Context context;
@@ -49,9 +49,10 @@ public class LocationAdapter extends BaseAdapter {
         TextView tvLocationName = convertView.findViewById(R.id.tvLocationName);
         TextView tvLocationItemCount = convertView.findViewById(R.id.tvLocationItemCount);
 
-        // Set data
+        // Set data with dynamic item count calculation from DataManager
         tvLocationName.setText(location.getName());
-        tvLocationItemCount.setText("Items stored: " + location.getItemCount());
+        int itemCount = DataManager.getItemCountForLocation(location.getName());
+        tvLocationItemCount.setText("Items stored: " + itemCount);
 
         return convertView;
     }

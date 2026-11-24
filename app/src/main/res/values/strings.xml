@@ -2,6 +2,13 @@
 <resources>
     <string name="app_name">Smart Storage</string>
 
+    <!-- Navigation Labels (Single Short Words) -->
+    <string name="nav_home">Home</string>
+    <string name="nav_locations">Locations</string>
+    <string name="nav_items">Items</string>
+    <string name="nav_sensors">Sensors</string>
+    <string name="nav_alerts">Alerts</string>
+
     <!-- Login Screen -->
     <string name="title_login">Smart Storage System</string>
     <string name="hint_email">Email Address</string>
@@ -42,7 +49,7 @@
     <string name="title_add_item">Add New Item</string>
     <string name="hint_item_name">Item Name</string>
     <string name="hint_item_quantity">Quantity</string>
-    <string name="hint_expiry_date">Expiry Date (e.g. 2026-12-31)</string>
+    <string name="hint_expiry_date">Expiry Date (Select Date)</string>
     <string name="btn_save_item">Save Item</string>
     <string name="toast_item_added">Item added successfully</string>
     <string name="toast_item_deleted">Item deleted</string>

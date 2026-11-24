@@ -1,6 +1,7 @@
 package com.example.myapplication;
 
-import android.content.DialogInterface;
+import android.app.DatePickerDialog;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.AdapterView;
@@ -15,9 +16,11 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Locale;
 
 // Activity for Item Management (viewing, adding, updating, deleting items)
-public class ItemsActivity extends AppCompatActivity {
+public class ItemsActivity extends AppCompatActivity implements DataManager.DataChangeListener {
 
     private EditText etItemName;
     private EditText etItemQuantity;
@@ -26,25 +29,27 @@ public class ItemsActivity extends AppCompatActivity {
     private Spinner spCondition;
     private EditText etExpiryDate;
     private Button btnSaveItem;
+    private Spinner spFilterLocation;
     private ListView lvItems;
 
-    private ArrayList<Item> displayList;
+    private final ArrayList<Item> displayList = new ArrayList<>();
     private ItemAdapter itemAdapter;
 
-    private String[] categoriesArray = {"General", "Food", "Medical", "Tools", "Electronics"};
-    private String[] conditionsArray = {"Good", "Damaged", "Expired"};
-    private ArrayList<String> locationNamesList;
+    private final String[] categoriesArray = {"General", "Food", "Medical", "Cosmetics", "Tools", "Electronics"};
+    private final String[] conditionsArray = {"Good", "Damaged", "Expired"};
+    private final ArrayList<String> locationNamesList = new ArrayList<>();
+    private final ArrayList<String> filterLocationsList = new ArrayList<>();
+
+    private ArrayAdapter<String> locAdapter;
+    private ArrayAdapter<String> filterAdapter;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_items);
 
-        // Show back button on ActionBar
-        if (getSupportActionBar() != null) {
-            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-            getSupportActionBar().setTitle(R.string.title_items);
-        }
+        // Setup Bottom Navigation Bar
+        BottomNavHelper.setup(this, R.id.nav_items);
 
         // Initialize UI components
         etItemName = findViewById(R.id.etItemName);
@@ -54,114 +59,182 @@ public class ItemsActivity extends AppCompatActivity {
         spCondition = findViewById(R.id.spCondition);
         etExpiryDate = findViewById(R.id.etExpiryDate);
         btnSaveItem = findViewById(R.id.btnSaveItem);
+        spFilterLocation = findViewById(R.id.spFilterLocation);
         lvItems = findViewById(R.id.lvItems);
 
         // Populate Category Spinner
         ArrayAdapter<String> catAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, categoriesArray);
         spCategory.setAdapter(catAdapter);
 
-        // Dynamically load location names from DataManager into Location Spinner
-        locationNamesList = new ArrayList<>();
-        for (Location loc : DataManager.getLocations()) {
-            locationNamesList.add(loc.getName());
-        }
-        ArrayAdapter<String> locAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, locationNamesList);
-        spLocation.setAdapter(locAdapter);
-
         // Load Condition options into Condition Spinner
         ArrayAdapter<String> condAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, conditionsArray);
         spCondition.setAdapter(condAdapter);
 
-        // Fetch item list from DataManager
-        displayList = DataManager.getItems();
+        // Location spinners adapters
+        locAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, locationNamesList);
+        spLocation.setAdapter(locAdapter);
+
+        filterAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, filterLocationsList);
+        spFilterLocation.setAdapter(filterAdapter);
+
+        // Update location dropdowns
+        updateLocationSpinners();
 
         // Check if filtered location was passed from Locations screen
-        String filterLocation = getIntent().getStringExtra("FILTER_LOCATION");
-        if (filterLocation != null && !filterLocation.isEmpty()) {
-            int spinnerPos = locationNamesList.indexOf(filterLocation);
-            if (spinnerPos >= 0) {
-                spLocation.setSelection(spinnerPos);
-            }
-        }
+        checkFilterIntentExtra();
 
-        // Set custom adapter for ListView
+        // Custom adapter for ListView
         itemAdapter = new ItemAdapter(this, displayList);
         lvItems.setAdapter(itemAdapter);
 
         // Real-time Firestore Sync
-        DataManager.initFirestoreSync(new Runnable() {
+        DataManager.initFirestoreSync(this);
+        updateDisplayList();
+
+        // DatePickerDialog for Expiration Date
+        etExpiryDate.setOnClickListener(v -> showDatePicker());
+
+        // Filter Spinner selection listener
+        spFilterLocation.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
-            public void run() {
-                itemAdapter.notifyDataSetChanged();
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                updateDisplayList();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
             }
         });
 
         // Save Item button click listener -> saves to Cloud Firestore
-        btnSaveItem.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                String name = etItemName.getText().toString().trim();
-                String qtyStr = etItemQuantity.getText().toString().trim();
-                String category = spCategory.getSelectedItem() != null ? spCategory.getSelectedItem().toString() : "General";
-                String location = spLocation.getSelectedItem() != null ? spLocation.getSelectedItem().toString() : "Storage";
-                String condition = spCondition.getSelectedItem().toString();
-                String expiry = etExpiryDate.getText().toString().trim();
+        btnSaveItem.setOnClickListener(v -> {
+            String name = etItemName.getText().toString().trim();
+            String qtyStr = etItemQuantity.getText().toString().trim();
+            String category = spCategory.getSelectedItem() != null ? spCategory.getSelectedItem().toString() : "General";
+            String location = spLocation.getSelectedItem() != null ? spLocation.getSelectedItem().toString() : "Main Closet";
+            String condition = spCondition.getSelectedItem() != null ? spCondition.getSelectedItem().toString() : "Good";
+            String expiry = etExpiryDate.getText().toString().trim();
 
-                // Validation
-                if (name.isEmpty() || qtyStr.isEmpty() || expiry.isEmpty()) {
-                    Toast.makeText(ItemsActivity.this, getString(R.string.toast_fill_fields), Toast.LENGTH_SHORT).show();
-                } else {
-                    int qty = Integer.parseInt(qtyStr);
-                    // Add new item to Cloud Firestore via DataManager
-                    Item newItem = new Item(name, category, qty, location, expiry, condition);
-                    DataManager.addItem(newItem);
-                    itemAdapter.notifyDataSetChanged();
+            // Validation
+            if (name.isEmpty() || qtyStr.isEmpty() || expiry.isEmpty()) {
+                Toast.makeText(ItemsActivity.this, getString(R.string.toast_fill_fields), Toast.LENGTH_SHORT).show();
+            } else {
+                int qty = Integer.parseInt(qtyStr);
+                Item newItem = new Item(name, category, qty, location, expiry, condition);
+                DataManager.addItem(newItem);
 
-                    // Clear form inputs
-                    etItemName.setText("");
-                    etItemQuantity.setText("");
-                    etExpiryDate.setText("");
+                // Clear form inputs
+                etItemName.setText("");
+                etItemQuantity.setText("");
+                etExpiryDate.setText("");
 
-                    Toast.makeText(ItemsActivity.this, getString(R.string.toast_item_added), Toast.LENGTH_SHORT).show();
-                }
+                Toast.makeText(ItemsActivity.this, getString(R.string.toast_item_added), Toast.LENGTH_SHORT).show();
             }
         });
 
         // Long click listener on ListView rows for item deletion from Firestore
-        lvItems.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
-            @Override
-            public boolean onItemLongClick(AdapterView<?> parent, View view, final int position, long id) {
-                // Show AlertDialog to confirm deletion
-                new AlertDialog.Builder(ItemsActivity.this)
-                        .setTitle(R.string.dialog_delete_title)
-                        .setMessage(R.string.dialog_delete_msg)
-                        .setPositiveButton(R.string.btn_delete, new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                DataManager.deleteItem(position);
-                                itemAdapter.notifyDataSetChanged();
-                                Toast.makeText(ItemsActivity.this, getString(R.string.toast_item_deleted), Toast.LENGTH_SHORT).show();
-                            }
-                        })
-                        .setNegativeButton(R.string.btn_cancel, null)
-                        .show();
-                return true;
-            }
+        lvItems.setOnItemLongClickListener((parent, view, position, id) -> {
+            if (position < 0 || position >= displayList.size()) return true;
+            Item selectedItem = displayList.get(position);
+
+            new AlertDialog.Builder(ItemsActivity.this)
+                    .setTitle(R.string.dialog_delete_title)
+                    .setMessage(R.string.dialog_delete_msg)
+                    .setPositiveButton(R.string.btn_delete, (dialog, which) -> {
+                        DataManager.deleteItem(selectedItem);
+                        Toast.makeText(ItemsActivity.this, getString(R.string.toast_item_deleted), Toast.LENGTH_SHORT).show();
+                    })
+                    .setNegativeButton(R.string.btn_cancel, null)
+                    .show();
+            return true;
         });
     }
 
+    private void checkFilterIntentExtra() {
+        String filterLocationExtra = getIntent().getStringExtra("FILTER_LOCATION");
+        if (filterLocationExtra != null && !filterLocationExtra.isEmpty()) {
+            int pos = filterLocationsList.indexOf(filterLocationExtra);
+            if (pos >= 0) {
+                spFilterLocation.setSelection(pos);
+            }
+        }
+    }
+
     @Override
-    protected void onResume() {
-        super.onResume();
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        BottomNavHelper.syncSelection(this, R.id.nav_items);
+        checkFilterIntentExtra();
+        updateDisplayList();
+    }
+
+    private void showDatePicker() {
+        Calendar cal = Calendar.getInstance();
+        int year = cal.get(Calendar.YEAR);
+        int month = cal.get(Calendar.MONTH);
+        int day = cal.get(Calendar.DAY_OF_MONTH);
+
+        DatePickerDialog datePickerDialog = new DatePickerDialog(this, (view, year1, month1, dayOfMonth) -> {
+            String formattedDate = String.format(Locale.getDefault(), "%04d-%02d-%02d", year1, month1 + 1, dayOfMonth);
+            etExpiryDate.setText(formattedDate);
+        }, year, month, day);
+        datePickerDialog.show();
+    }
+
+    private void updateLocationSpinners() {
+        locationNamesList.clear();
+        filterLocationsList.clear();
+
+        filterLocationsList.add("All Locations");
+
+        for (Location loc : DataManager.getLocations()) {
+            locationNamesList.add(loc.getName());
+            filterLocationsList.add(loc.getName());
+        }
+
+        if (locationNamesList.isEmpty()) {
+            locationNamesList.add("Main Closet");
+            locationNamesList.add("Pantry");
+            locationNamesList.add("Cold Storage");
+        }
+
+        locAdapter.notifyDataSetChanged();
+        filterAdapter.notifyDataSetChanged();
+    }
+
+    private void updateDisplayList() {
+        displayList.clear();
+        String selectedFilter = spFilterLocation.getSelectedItem() != null ? spFilterLocation.getSelectedItem().toString() : "All Locations";
+
+        for (Item item : DataManager.getItems()) {
+            if ("All Locations".equalsIgnoreCase(selectedFilter) || selectedFilter.equalsIgnoreCase(item.getLocation())) {
+                displayList.add(item);
+            }
+        }
         if (itemAdapter != null) {
             itemAdapter.notifyDataSetChanged();
         }
     }
 
-    // Handle ActionBar back arrow click
     @Override
-    public boolean onSupportNavigateUp() {
-        finish();
-        return true;
+    public void onDataChanged() {
+        updateLocationSpinners();
+        updateDisplayList();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        DataManager.addDataChangeListener(this);
+        BottomNavHelper.syncSelection(this, R.id.nav_items);
+        updateLocationSpinners();
+        updateDisplayList();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        DataManager.removeDataChangeListener(this);
     }
 }

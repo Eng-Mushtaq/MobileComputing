@@ -1,5 +1,6 @@
 package com.example.myapplication;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -12,7 +13,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import java.util.ArrayList;
 
 // Activity for Alerts and Notifications with Firestore integration
-public class AlertsActivity extends AppCompatActivity {
+public class AlertsActivity extends AppCompatActivity implements DataManager.DataChangeListener {
 
     private Button btnClearAlerts;
     private TextView tvNoAlerts;
@@ -26,11 +27,8 @@ public class AlertsActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_alerts);
 
-        // Show back button on ActionBar
-        if (getSupportActionBar() != null) {
-            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-            getSupportActionBar().setTitle(R.string.title_alerts);
-        }
+        // Setup Bottom Navigation Bar
+        BottomNavHelper.setup(this, R.id.nav_alerts);
 
         // Initialize UI components
         btnClearAlerts = findViewById(R.id.btnClearAlerts);
@@ -45,13 +43,7 @@ public class AlertsActivity extends AppCompatActivity {
         lvAlerts.setAdapter(alertAdapter);
 
         // Enable real-time Firestore sync
-        DataManager.initFirestoreSync(new Runnable() {
-            @Override
-            public void run() {
-                alertAdapter.notifyDataSetChanged();
-                checkEmptyState();
-            }
-        });
+        DataManager.initFirestoreSync(this);
 
         // Check list state
         checkEmptyState();
@@ -68,8 +60,15 @@ public class AlertsActivity extends AppCompatActivity {
         });
     }
 
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        BottomNavHelper.syncSelection(this, R.id.nav_alerts);
+    }
+
     private void checkEmptyState() {
-        if (alertList.isEmpty()) {
+        if (alertList == null || alertList.isEmpty()) {
             lvAlerts.setVisibility(View.GONE);
             tvNoAlerts.setVisibility(View.VISIBLE);
         } else {
@@ -79,18 +78,27 @@ public class AlertsActivity extends AppCompatActivity {
     }
 
     @Override
-    protected void onResume() {
-        super.onResume();
+    public void onDataChanged() {
         if (alertAdapter != null) {
             alertAdapter.notifyDataSetChanged();
             checkEmptyState();
         }
     }
 
-    // Handle ActionBar back arrow click
     @Override
-    public boolean onSupportNavigateUp() {
-        finish();
-        return true;
+    protected void onResume() {
+        super.onResume();
+        DataManager.addDataChangeListener(this);
+        BottomNavHelper.syncSelection(this, R.id.nav_alerts);
+        if (alertAdapter != null) {
+            alertAdapter.notifyDataSetChanged();
+            checkEmptyState();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        DataManager.removeDataChangeListener(this);
     }
 }

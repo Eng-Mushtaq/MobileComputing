@@ -14,7 +14,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import java.util.ArrayList;
 
 // Activity for displaying and adding Storage Locations with Firestore backend
-public class LocationsActivity extends AppCompatActivity {
+public class LocationsActivity extends AppCompatActivity implements DataManager.DataChangeListener {
 
     private EditText etLocationName;
     private Button btnAddLocation;
@@ -28,11 +28,8 @@ public class LocationsActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_locations);
 
-        // Show back button on ActionBar
-        if (getSupportActionBar() != null) {
-            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-            getSupportActionBar().setTitle(R.string.title_locations);
-        }
+        // Setup Bottom Navigation Bar
+        BottomNavHelper.setup(this, R.id.nav_locations);
 
         // Initialize UI elements
         etLocationName = findViewById(R.id.etLocationName);
@@ -47,12 +44,7 @@ public class LocationsActivity extends AppCompatActivity {
         lvLocations.setAdapter(locationAdapter);
 
         // Enable real-time Firestore sync
-        DataManager.initFirestoreSync(new Runnable() {
-            @Override
-            public void run() {
-                locationAdapter.notifyDataSetChanged();
-            }
-        });
+        DataManager.initFirestoreSync(this);
 
         // Add Location button click listener
         btnAddLocation.setOnClickListener(new View.OnClickListener() {
@@ -78,7 +70,7 @@ public class LocationsActivity extends AppCompatActivity {
                 Location selectedLocation = locationList.get(position);
                 Toast.makeText(LocationsActivity.this, "Viewing items in: " + selectedLocation.getName(), Toast.LENGTH_SHORT).show();
 
-                // Navigate to ItemsActivity
+                // Navigate to ItemsActivity with filter extra
                 Intent intent = new Intent(LocationsActivity.this, ItemsActivity.class);
                 intent.putExtra("FILTER_LOCATION", selectedLocation.getName());
                 startActivity(intent);
@@ -87,17 +79,32 @@ public class LocationsActivity extends AppCompatActivity {
     }
 
     @Override
-    protected void onResume() {
-        super.onResume();
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        BottomNavHelper.syncSelection(this, R.id.nav_locations);
+    }
+
+    @Override
+    public void onDataChanged() {
         if (locationAdapter != null) {
             locationAdapter.notifyDataSetChanged();
         }
     }
 
-    // Handle ActionBar back arrow click
     @Override
-    public boolean onSupportNavigateUp() {
-        finish();
-        return true;
+    protected void onResume() {
+        super.onResume();
+        DataManager.addDataChangeListener(this);
+        BottomNavHelper.syncSelection(this, R.id.nav_locations);
+        if (locationAdapter != null) {
+            locationAdapter.notifyDataSetChanged();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        DataManager.removeDataChangeListener(this);
     }
 }
