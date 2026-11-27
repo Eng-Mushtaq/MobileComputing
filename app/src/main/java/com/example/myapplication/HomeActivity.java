@@ -31,8 +31,9 @@ public class HomeActivity extends AppCompatActivity implements DataManager.DataC
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_home);
 
-        // Setup Bottom Navigation Bar
+        // Setup Bottom Navigation Bar & Header
         BottomNavHelper.setup(this, R.id.nav_home);
+        HeaderHelper.setup(this);
 
         // Initialize UI components using findViewById
         tvWelcome = findViewById(R.id.tvWelcome);
@@ -111,6 +112,7 @@ public class HomeActivity extends AppCompatActivity implements DataManager.DataC
         super.onResume();
         DataManager.addDataChangeListener(this);
         BottomNavHelper.syncSelection(this, R.id.nav_home);
+        HeaderHelper.setup(this);
         updateDashboardMetrics();
     }
 

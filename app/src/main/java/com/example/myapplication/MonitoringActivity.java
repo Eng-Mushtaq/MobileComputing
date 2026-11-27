@@ -43,8 +43,9 @@ public class MonitoringActivity extends AppCompatActivity implements DataManager
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_monitoring);
 
-        // Setup Bottom Navigation Bar
+        // Setup Bottom Navigation Bar & Header
         BottomNavHelper.setup(this, R.id.nav_monitoring);
+        HeaderHelper.setup(this);
 
         // Initialize UI components
         spLocation = findViewById(R.id.spLocation);
@@ -178,6 +179,7 @@ public class MonitoringActivity extends AppCompatActivity implements DataManager
         super.onResume();
         DataManager.addDataChangeListener(this);
         BottomNavHelper.syncSelection(this, R.id.nav_monitoring);
+        HeaderHelper.setup(this);
         updateLocationsList();
     }
 

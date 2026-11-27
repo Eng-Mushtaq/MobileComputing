@@ -1,6 +1,5 @@
 package com.example.myapplication;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -27,8 +26,8 @@ public class AlertsActivity extends AppCompatActivity implements DataManager.Dat
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_alerts);
 
-        // Setup Bottom Navigation Bar
-        BottomNavHelper.setup(this, R.id.nav_alerts);
+        // Setup Header
+        HeaderHelper.setup(this);
 
         // Initialize UI components
         btnClearAlerts = findViewById(R.id.btnClearAlerts);
@@ -60,13 +59,6 @@ public class AlertsActivity extends AppCompatActivity implements DataManager.Dat
         });
     }
 
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        BottomNavHelper.syncSelection(this, R.id.nav_alerts);
-    }
-
     private void checkEmptyState() {
         if (alertList == null || alertList.isEmpty()) {
             lvAlerts.setVisibility(View.GONE);
@@ -89,7 +81,7 @@ public class AlertsActivity extends AppCompatActivity implements DataManager.Dat
     protected void onResume() {
         super.onResume();
         DataManager.addDataChangeListener(this);
-        BottomNavHelper.syncSelection(this, R.id.nav_alerts);
+        HeaderHelper.setup(this);
         if (alertAdapter != null) {
             alertAdapter.notifyDataSetChanged();
             checkEmptyState();

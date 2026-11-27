@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Locale;
 
-// Activity for Item Management (viewing, adding, updating, deleting items)
+// Activity for Item Management (viewing, adding, updating, deleting items) with full CRUD & Firestore
 public class ItemsActivity extends AppCompatActivity implements DataManager.DataChangeListener {
 
     private EditText etItemName;
@@ -34,6 +34,7 @@ public class ItemsActivity extends AppCompatActivity implements DataManager.Data
 
     private final ArrayList<Item> displayList = new ArrayList<>();
     private ItemAdapter itemAdapter;
+    private Item itemBeingUpdated = null;
 
     private final String[] categoriesArray = {"General", "Food", "Medical", "Cosmetics", "Tools", "Electronics"};
     private final String[] conditionsArray = {"Good", "Damaged", "Expired"};
@@ -48,8 +49,9 @@ public class ItemsActivity extends AppCompatActivity implements DataManager.Data
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_items);
 
-        // Setup Bottom Navigation Bar
+        // Setup Bottom Navigation Bar & Header
         BottomNavHelper.setup(this, R.id.nav_items);
+        HeaderHelper.setup(this);
 
         // Initialize UI components
         etItemName = findViewById(R.id.etItemName);
@@ -106,7 +108,41 @@ public class ItemsActivity extends AppCompatActivity implements DataManager.Data
             }
         });
 
-        // Save Item button click listener -> saves to Cloud Firestore
+        // Click listener on item to populate form for updating
+        lvItems.setOnItemClickListener((parent, view, position, id) -> {
+            if (position < 0 || position >= displayList.size()) return;
+            itemBeingUpdated = displayList.get(position);
+
+            etItemName.setText(itemBeingUpdated.getName());
+            etItemQuantity.setText(String.valueOf(itemBeingUpdated.getQuantity()));
+            etExpiryDate.setText(itemBeingUpdated.getExpiryDate());
+
+            for (int i = 0; i < categoriesArray.length; i++) {
+                if (categoriesArray[i].equalsIgnoreCase(itemBeingUpdated.getCategory())) {
+                    spCategory.setSelection(i);
+                    break;
+                }
+            }
+
+            for (int i = 0; i < locationNamesList.size(); i++) {
+                if (locationNamesList.get(i).equalsIgnoreCase(itemBeingUpdated.getLocation())) {
+                    spLocation.setSelection(i);
+                    break;
+                }
+            }
+
+            for (int i = 0; i < conditionsArray.length; i++) {
+                if (conditionsArray[i].equalsIgnoreCase(itemBeingUpdated.getCondition())) {
+                    spCondition.setSelection(i);
+                    break;
+                }
+            }
+
+            btnSaveItem.setText("Update Item");
+            Toast.makeText(ItemsActivity.this, "Editing item: " + itemBeingUpdated.getName(), Toast.LENGTH_SHORT).show();
+        });
+
+        // Save / Update Item button click listener
         btnSaveItem.setOnClickListener(v -> {
             String name = etItemName.getText().toString().trim();
             String qtyStr = etItemQuantity.getText().toString().trim();
@@ -115,20 +151,24 @@ public class ItemsActivity extends AppCompatActivity implements DataManager.Data
             String condition = spCondition.getSelectedItem() != null ? spCondition.getSelectedItem().toString() : "Good";
             String expiry = etExpiryDate.getText().toString().trim();
 
-            // Validation
             if (name.isEmpty() || qtyStr.isEmpty() || expiry.isEmpty()) {
                 Toast.makeText(ItemsActivity.this, getString(R.string.toast_fill_fields), Toast.LENGTH_SHORT).show();
             } else {
                 int qty = Integer.parseInt(qtyStr);
-                Item newItem = new Item(name, category, qty, location, expiry, condition);
-                DataManager.addItem(newItem);
+                if (itemBeingUpdated != null) {
+                    DataManager.updateItem(itemBeingUpdated, name, category, qty, location, expiry, condition);
+                    itemBeingUpdated = null;
+                    btnSaveItem.setText(R.string.btn_save_item);
+                    Toast.makeText(ItemsActivity.this, "Item updated successfully", Toast.LENGTH_SHORT).show();
+                } else {
+                    Item newItem = new Item(name, category, qty, location, expiry, condition);
+                    DataManager.addItem(newItem);
+                    Toast.makeText(ItemsActivity.this, getString(R.string.toast_item_added), Toast.LENGTH_SHORT).show();
+                }
 
-                // Clear form inputs
                 etItemName.setText("");
                 etItemQuantity.setText("");
                 etExpiryDate.setText("");
-
-                Toast.makeText(ItemsActivity.this, getString(R.string.toast_item_added), Toast.LENGTH_SHORT).show();
             }
         });
 
@@ -151,35 +191,18 @@ public class ItemsActivity extends AppCompatActivity implements DataManager.Data
     }
 
     private void checkFilterIntentExtra() {
-        String filterLocationExtra = getIntent().getStringExtra("FILTER_LOCATION");
-        if (filterLocationExtra != null && !filterLocationExtra.isEmpty()) {
-            int pos = filterLocationsList.indexOf(filterLocationExtra);
-            if (pos >= 0) {
-                spFilterLocation.setSelection(pos);
+        Intent intent = getIntent();
+        if (intent != null && intent.hasExtra("FILTER_LOCATION")) {
+            String filterLoc = intent.getStringExtra("FILTER_LOCATION");
+            if (filterLoc != null) {
+                for (int i = 0; i < filterLocationsList.size(); i++) {
+                    if (filterLocationsList.get(i).equalsIgnoreCase(filterLoc)) {
+                        spFilterLocation.setSelection(i);
+                        break;
+                    }
+                }
             }
         }
-    }
-
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        BottomNavHelper.syncSelection(this, R.id.nav_items);
-        checkFilterIntentExtra();
-        updateDisplayList();
-    }
-
-    private void showDatePicker() {
-        Calendar cal = Calendar.getInstance();
-        int year = cal.get(Calendar.YEAR);
-        int month = cal.get(Calendar.MONTH);
-        int day = cal.get(Calendar.DAY_OF_MONTH);
-
-        DatePickerDialog datePickerDialog = new DatePickerDialog(this, (view, year1, month1, dayOfMonth) -> {
-            String formattedDate = String.format(Locale.getDefault(), "%04d-%02d-%02d", year1, month1 + 1, dayOfMonth);
-            etExpiryDate.setText(formattedDate);
-        }, year, month, day);
-        datePickerDialog.show();
     }
 
     private void updateLocationSpinners() {
@@ -187,16 +210,9 @@ public class ItemsActivity extends AppCompatActivity implements DataManager.Data
         filterLocationsList.clear();
 
         filterLocationsList.add("All Locations");
-
         for (Location loc : DataManager.getLocations()) {
             locationNamesList.add(loc.getName());
             filterLocationsList.add(loc.getName());
-        }
-
-        if (locationNamesList.isEmpty()) {
-            locationNamesList.add("Main Closet");
-            locationNamesList.add("Pantry");
-            locationNamesList.add("Cold Storage");
         }
 
         locAdapter.notifyDataSetChanged();
@@ -208,13 +224,35 @@ public class ItemsActivity extends AppCompatActivity implements DataManager.Data
         String selectedFilter = spFilterLocation.getSelectedItem() != null ? spFilterLocation.getSelectedItem().toString() : "All Locations";
 
         for (Item item : DataManager.getItems()) {
-            if ("All Locations".equalsIgnoreCase(selectedFilter) || selectedFilter.equalsIgnoreCase(item.getLocation())) {
+            if ("All Locations".equals(selectedFilter) || selectedFilter.equalsIgnoreCase(item.getLocation())) {
                 displayList.add(item);
             }
         }
+
         if (itemAdapter != null) {
             itemAdapter.notifyDataSetChanged();
         }
+    }
+
+    private void showDatePicker() {
+        Calendar calendar = Calendar.getInstance();
+        int year = calendar.get(Calendar.YEAR);
+        int month = calendar.get(Calendar.MONTH);
+        int day = calendar.get(Calendar.DAY_OF_MONTH);
+
+        DatePickerDialog datePickerDialog = new DatePickerDialog(this, (view, year1, month1, dayOfMonth) -> {
+            String formattedDate = String.format(Locale.getDefault(), "%d-%02d-%02d", year1, month1 + 1, dayOfMonth);
+            etExpiryDate.setText(formattedDate);
+        }, year, month, day);
+        datePickerDialog.show();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        BottomNavHelper.syncSelection(this, R.id.nav_items);
+        checkFilterIntentExtra();
     }
 
     @Override
@@ -228,6 +266,7 @@ public class ItemsActivity extends AppCompatActivity implements DataManager.Data
         super.onResume();
         DataManager.addDataChangeListener(this);
         BottomNavHelper.syncSelection(this, R.id.nav_items);
+        HeaderHelper.setup(this);
         updateLocationSpinners();
         updateDisplayList();
     }

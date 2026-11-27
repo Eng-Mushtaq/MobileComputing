@@ -1,8 +1,10 @@
 package com.example.myapplication;
 
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.SetOptions;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -12,7 +14,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-// Central DataManager repository connected with Firebase Cloud Firestore
+// Central DataManager repository connected with Firebase Cloud Firestore scoped per user ID
 public class DataManager {
 
     public interface DataChangeListener {
@@ -26,6 +28,7 @@ public class DataManager {
 
     private static final FirebaseFirestore db = FirebaseFirestore.getInstance();
     private static boolean isInitialized = false;
+    private static String lastUserId = null;
 
     private static int latestTemp = 24;
     private static int latestHumidity = 55;
@@ -50,22 +53,32 @@ public class DataManager {
         }
     }
 
-    // Real-Time Listener to sync Cloud Firestore data with local lists
+    private static String getUserId() {
+        if (FirebaseAuth.getInstance().getCurrentUser() != null) {
+            return FirebaseAuth.getInstance().getCurrentUser().getUid();
+        }
+        return "default_user";
+    }
+
+    // Real-Time Listener to sync Cloud Firestore data with local lists per user ID
     public static void initFirestoreSync(final DataChangeListener listener) {
         if (listener != null) {
             addDataChangeListener(listener);
         }
 
-        if (isInitialized) {
+        String currentUserId = getUserId();
+        if (isInitialized && lastUserId != null && lastUserId.equals(currentUserId)) {
             if (listener != null) {
                 listener.onDataChanged();
             }
             return;
         }
+
+        lastUserId = currentUserId;
         isInitialized = true;
 
         // 1. Sync Locations Collection
-        db.collection("locations").addSnapshotListener((value, error) -> {
+        db.collection("users").document(currentUserId).collection("locations").addSnapshotListener((value, error) -> {
             if (value != null) {
                 locationList.clear();
                 for (DocumentSnapshot doc : value.getDocuments()) {
@@ -83,7 +96,7 @@ public class DataManager {
         });
 
         // 2. Sync Items Collection
-        db.collection("items").addSnapshotListener((value, error) -> {
+        db.collection("users").document(currentUserId).collection("items").addSnapshotListener((value, error) -> {
             if (value != null) {
                 itemList.clear();
                 for (DocumentSnapshot doc : value.getDocuments()) {
@@ -102,7 +115,7 @@ public class DataManager {
         });
 
         // 3. Sync Alerts Collection
-        db.collection("alerts").orderBy("timestamp", Query.Direction.DESCENDING).addSnapshotListener((value, error) -> {
+        db.collection("users").document(currentUserId).collection("alerts").orderBy("timestamp", Query.Direction.DESCENDING).addSnapshotListener((value, error) -> {
             if (value != null) {
                 alertList.clear();
                 for (DocumentSnapshot doc : value.getDocuments()) {
@@ -130,13 +143,39 @@ public class DataManager {
         addItem(new Item("First Aid Emergency Kit", "Medical", 4, "Main Closet", "2027-01-01", "Good"));
     }
 
-    // --- Locations Methods ---
+    // --- Locations CRUD Methods ---
     public static ArrayList<Location> getLocations() {
         return locationList;
     }
 
     public static void addLocation(Location location) {
-        db.collection("locations").add(location);
+        db.collection("users").document(getUserId()).collection("locations").add(location);
+    }
+
+    public static void updateLocation(Location location, String newName) {
+        if (location != null && location.getDocumentId() != null) {
+            location.setName(newName);
+            db.collection("users").document(getUserId()).collection("locations")
+                    .document(location.getDocumentId())
+                    .update("name", newName);
+            notifyListeners();
+        }
+    }
+
+    public static void deleteLocation(Location location) {
+        if (location != null && location.getDocumentId() != null) {
+            db.collection("users").document(getUserId()).collection("locations")
+                    .document(location.getDocumentId()).delete();
+        } else if (location != null) {
+            locationList.remove(location);
+            notifyListeners();
+        }
+    }
+
+    public static void deleteLocation(int position) {
+        if (position >= 0 && position < locationList.size()) {
+            deleteLocation(locationList.get(position));
+        }
     }
 
     public static int getItemCountForLocation(String locationName) {
@@ -150,28 +189,52 @@ public class DataManager {
         return total;
     }
 
-    // --- Items Methods ---
+    // --- Items CRUD Methods ---
     public static ArrayList<Item> getItems() {
         return itemList;
     }
 
     public static void addItem(Item item) {
-        db.collection("items").add(item);
+        db.collection("users").document(getUserId()).collection("items").add(item);
     }
 
-    // Update item quantity in Firestore
+    public static void updateItem(Item item, String name, String category, int quantity, String location, String expiryDate, String condition) {
+        if (item != null && item.getDocumentId() != null) {
+            item.setName(name);
+            item.setCategory(category);
+            item.setQuantity(quantity);
+            item.setLocation(location);
+            item.setExpiryDate(expiryDate);
+            item.setCondition(condition);
+
+            Map<String, Object> map = new HashMap<>();
+            map.put("name", name);
+            map.put("category", category);
+            map.put("quantity", quantity);
+            map.put("location", location);
+            map.put("expiryDate", expiryDate);
+            map.put("condition", condition);
+
+            db.collection("users").document(getUserId()).collection("items")
+                    .document(item.getDocumentId())
+                    .set(map, SetOptions.merge());
+            notifyListeners();
+        }
+    }
+
     public static void updateItemQuantity(Item item, int newQuantity) {
         item.setQuantity(newQuantity);
         if (item.getDocumentId() != null) {
-            db.collection("items").document(item.getDocumentId())
+            db.collection("users").document(getUserId()).collection("items")
+                    .document(item.getDocumentId())
                     .update("quantity", newQuantity);
         }
     }
 
-    // Delete item from Firestore
     public static void deleteItem(Item item) {
         if (item != null && item.getDocumentId() != null) {
-            db.collection("items").document(item.getDocumentId()).delete();
+            db.collection("users").document(getUserId()).collection("items")
+                    .document(item.getDocumentId()).delete();
         } else if (item != null) {
             itemList.remove(item);
             notifyListeners();
@@ -215,7 +278,7 @@ public class DataManager {
         reading.put("status", status);
         reading.put("timestamp", System.currentTimeMillis());
 
-        db.collection("sensor_readings").add(reading);
+        db.collection("users").document(getUserId()).collection("sensor_readings").add(reading);
         notifyListeners();
     }
 
@@ -235,13 +298,13 @@ public class DataManager {
     }
 
     public static void addAlert(Alert alert) {
-        db.collection("alerts").add(alert);
+        db.collection("users").document(getUserId()).collection("alerts").add(alert);
     }
 
     public static void clearAlerts() {
         for (Alert alert : alertList) {
             if (alert.getDocumentId() != null) {
-                db.collection("alerts").document(alert.getDocumentId()).delete();
+                db.collection("users").document(getUserId()).collection("alerts").document(alert.getDocumentId()).delete();
             }
         }
         alertList.clear();

@@ -9,11 +9,12 @@ import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import java.util.ArrayList;
 
-// Activity for displaying and adding Storage Locations with Firestore backend
+// Activity for displaying, adding, updating, and deleting Storage Locations with Firestore backend
 public class LocationsActivity extends AppCompatActivity implements DataManager.DataChangeListener {
 
     private EditText etLocationName;
@@ -28,8 +29,9 @@ public class LocationsActivity extends AppCompatActivity implements DataManager.
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_locations);
 
-        // Setup Bottom Navigation Bar
+        // Setup Bottom Navigation Bar & Header
         BottomNavHelper.setup(this, R.id.nav_locations);
+        HeaderHelper.setup(this);
 
         // Initialize UI elements
         etLocationName = findViewById(R.id.etLocationName);
@@ -52,10 +54,9 @@ public class LocationsActivity extends AppCompatActivity implements DataManager.
             public void onClick(View v) {
                 String newName = etLocationName.getText().toString().trim();
                 if (!newName.isEmpty()) {
-                    // Add new location to Cloud Firestore
                     DataManager.addLocation(new Location(newName, 0));
                     locationAdapter.notifyDataSetChanged();
-                    etLocationName.setText(""); // Clear input
+                    etLocationName.setText("");
                     Toast.makeText(LocationsActivity.this, getString(R.string.toast_location_added), Toast.LENGTH_SHORT).show();
                 } else {
                     Toast.makeText(LocationsActivity.this, getString(R.string.toast_fill_fields), Toast.LENGTH_SHORT).show();
@@ -70,12 +71,50 @@ public class LocationsActivity extends AppCompatActivity implements DataManager.
                 Location selectedLocation = locationList.get(position);
                 Toast.makeText(LocationsActivity.this, "Viewing items in: " + selectedLocation.getName(), Toast.LENGTH_SHORT).show();
 
-                // Navigate to ItemsActivity with filter extra
                 Intent intent = new Intent(LocationsActivity.this, ItemsActivity.class);
                 intent.putExtra("FILTER_LOCATION", selectedLocation.getName());
                 startActivity(intent);
             }
         });
+
+        // ListView long click listener for Edit / Delete CRUD operations
+        lvLocations.setOnItemLongClickListener((parent, view, position, id) -> {
+            if (position < 0 || position >= locationList.size()) return true;
+            Location selectedLocation = locationList.get(position);
+
+            CharSequence[] options = {"Edit Location Name", "Delete Location"};
+            new AlertDialog.Builder(LocationsActivity.this)
+                    .setTitle(selectedLocation.getName())
+                    .setItems(options, (dialog, which) -> {
+                        if (which == 0) {
+                            showEditLocationDialog(selectedLocation);
+                        } else if (which == 1) {
+                            DataManager.deleteLocation(selectedLocation);
+                            Toast.makeText(LocationsActivity.this, "Location deleted", Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .show();
+            return true;
+        });
+    }
+
+    private void showEditLocationDialog(final Location location) {
+        final EditText input = new EditText(this);
+        input.setText(location.getName());
+        input.setSelection(input.getText().length());
+
+        new AlertDialog.Builder(this)
+                .setTitle("Edit Location")
+                .setView(input)
+                .setPositiveButton("Save", (dialog, which) -> {
+                    String newName = input.getText().toString().trim();
+                    if (!newName.isEmpty()) {
+                        DataManager.updateLocation(location, newName);
+                        Toast.makeText(LocationsActivity.this, "Location updated", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     @Override
@@ -97,6 +136,7 @@ public class LocationsActivity extends AppCompatActivity implements DataManager.
         super.onResume();
         DataManager.addDataChangeListener(this);
         BottomNavHelper.syncSelection(this, R.id.nav_locations);
+        HeaderHelper.setup(this);
         if (locationAdapter != null) {
             locationAdapter.notifyDataSetChanged();
         }
